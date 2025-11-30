@@ -1,0 +1,21 @@
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.compose import ColumnTransformer   
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import confusion_matrix, classification_report
+
+# 1. Loading data
+# path of file on local machine
+marketing_data = pd.read_csv("C:\\Users\\shahr\\OneDrive\\Desktop\\wallacecommunications.csv")
+
+# 2. Columns that are useless are defined and removed
+# I made the desicion to drop: Drop ID, town, country.
+columns_to_drop = ["ID", "town", "country"]
+marketing_data.drop(columns=columns_to_drop, axis=1, inplace=True, errors='ignore')
+
+# Features and target is defined
+features = marketing_data.drop("new_contract_this_campaign", axis=1)
+target = marketing_data["new_contract_this_campaign"]
