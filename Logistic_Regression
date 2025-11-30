@@ -7,15 +7,63 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import confusion_matrix, classification_report
 
-# 1. Loading data
+# Loading data
 # path of file on local machine
 marketing_data = pd.read_csv("C:\\Users\\shahr\\OneDrive\\Desktop\\wallacecommunications.csv")
 
-# 2. Columns that are useless are defined and removed
+# Columns that are not needed are removed from dataset
 # I made the desicion to drop: Drop ID, town, country.
-columns_to_drop = ["ID", "town", "country"]
+columns_not_required = ["ID", "town", "country"]
 marketing_data.drop(columns=columns_to_drop, axis=1, inplace=True, errors='ignore')
 
-# Features and target is defined
-features = marketing_data.drop("new_contract_this_campaign", axis=1)
-target = marketing_data["new_contract_this_campaign"]
+# Defining Features and targets
+predictors = marketing_data.drop("new_contract_this_campaign", axis=1)
+outcome_variable = marketing_data["new_contract_this_campaign"]
+
+# Numeric and Categorical columns are defined
+numeric_columns = [
+    "age",
+    "current_balance",
+    "this_campaign",
+    "days_since_last_contact_previous_campaign",
+    "contacted_during_previous_campaign"
+]
+
+categorical_columns = [
+    "job",
+    "married",
+    "education",
+    "arrears",
+    "housing",
+    "has_tv_package",
+    "last_contact",
+    "last_contact_this_campaign_month",
+    "last_contact_this_campaign_day", # Moved to categorical
+    "outcome_previous_campaign",
+    "conn_tr"
+]
+
+# The data gets split which helps balance class
+X_train, X_test, y_train, y_test = train_test_split(
+    predictors, outcome_variable,
+    test_size=0.2,
+    random_state=42,
+    stratify=outcome_variable
+)
+
+# Hyperparameter tweaking 
+# I tested various strengths (C) to find the best fit
+best_score = 0
+best_C = 1 
+
+print("Tuning Regularization Strength (C)")
+for strength in [0.01, 0.1, 1, 10]:
+    # Note: You can add class_weight='balanced' here if you want to test that variation again
+    temp_pipe = Pipeline(steps=[
+        ("preprocessor", preprocessor),
+        ("logreg", LogisticRegression(C=strength, max_iter=1000))
+    ])
+    
+
+
+
