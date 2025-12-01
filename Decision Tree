@@ -1,0 +1,24 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import confusion_matrix, classification_report, f1_score
+
+# Load data 
+df = pd.read_csv(r"C:\Users\shahr\OneDrive\Desktop\wallacecommunications.csv")
+
+# Drop columns unneccessary
+df.drop(columns=["ID", "town", "country", "last_contact_this_campaign_day"], 
+        axis=1, inplace=True, errors="ignore")
+
+# Feature Engineering
+df["never_contacted"] = np.where(df["days_since_last_contact_previous_campaign"] == -1, 1, 0)
+df.loc[df["days_since_last_contact_previous_campaign"] == -1, "days_since_last_contact_previous_campaign"] = 0
+
+# Define X and y
+X = df.drop("new_contract_this_campaign", axis=1)
+y = df["new_contract_this_campaign"]
