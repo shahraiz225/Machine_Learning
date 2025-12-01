@@ -3,30 +3,30 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.compose import ColumnTransformer   
+from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import confusion_matrix, classification_report
 
-# Loading data
-# path of file on local machine
-marketing_data = pd.read_csv("C:\\Users\\shahr\\OneDrive\\Desktop\\wallacecommunications.csv")
+# 1. LOAD DATA
+df = pd.read_csv(r"C:\Users\shahr\OneDrive\Desktop\wallacecommunications.csv")
 
-# Columns that are not needed are removed from dataset
-# I made the desicion to drop: Drop ID, town, country.
+# 2. FEATURE SELECTION
+# Decision: Drop IDs and high-cardinality location data that risk overfitting
 columns_not_required = ["ID", "town", "country"]
-marketing_data.drop(columns=columns_to_drop, axis=1, inplace=True, errors='ignore')
+df.drop(columns=columns_not_required, axis=1, inplace=True, errors="ignore")
 
-# Defining Features and targets
-predictors = marketing_data.drop("new_contract_this_campaign", axis=1)
-outcome_variable = marketing_data["new_contract_this_campaign"]
+# 3. DEFINE FEATURES AND TARGET
+predictors = df.drop("new_contract_this_campaign", axis=1)
+outcome_variable = df["new_contract_this_campaign"]
 
-# Numeric and Categorical columns are defined
+# 4. DEFINE COLUMN GROUPS
+# Decision: 'last_contact_this_campaign_day' treated as categorical (cycle/day-of-month)
 numeric_columns = [
     "age",
     "current_balance",
     "this_campaign",
     "days_since_last_contact_previous_campaign",
-    "contacted_during_previous_campaign"
+    "contacted_during_previous_campaign",
 ]
 
 categorical_columns = [
@@ -38,32 +38,84 @@ categorical_columns = [
     "has_tv_package",
     "last_contact",
     "last_contact_this_campaign_month",
-    "last_contact_this_campaign_day", # Moved to categorical
+    "last_contact_this_campaign_day",
     "outcome_previous_campaign",
-    "conn_tr"
+    "conn_tr",
 ]
 
-# The data gets split which helps balance class
-X_train, X_test, y_train, y_test = train_test_split(
-    predictors, outcome_variable,
+# 5. TRAIN / TEST / VALIDATION SPLIT (stratified to maintain class balance)
+X_train_full, X_test, y_train_full, y_test = train_test_split(
+    predictors,
+    outcome_variable,
     test_size=0.2,
     random_state=42,
-    stratify=outcome_variable
+    stratify=outcome_variable,
 )
 
-# Hyperparameter tweaking 
-# I tested various strengths (C) to find the best fit
-best_score = 0
-best_C = 1 
+# Split training further into train / validation for hyperparameter tuning
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train_full,
+    y_train_full,
+    test_size=0.2,          # 20% of 80% = 16% of total data
+    random_state=42,
+    stratify=y_train_full,
+)
 
-print("Tuning Regularization Strength (C)")
+# 6. PREPROCESSING PIPELINE
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", StandardScaler(), numeric_columns),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), categorical_columns),
+    ]
+)
+
+# 7. HYPERPARAMETER TUNING (on validation set only)
+best_score = 0
+best_C = 1  # default fallback
+
+print("--- Tuning Regularization Strength (C) ---")
 for strength in [0.01, 0.1, 1, 10]:
-    # Note: You can add class_weight='balanced' here if you want to test that variation again
     temp_pipe = Pipeline(steps=[
         ("preprocessor", preprocessor),
-        ("logreg", LogisticRegression(C=strength, max_iter=1000))
+        ("logreg", LogisticRegression(C=strength, max_iter=1000)),
     ])
-    
 
+    temp_pipe.fit(X_train, y_train)
+    score = temp_pipe.score(X_val, y_val)
+    print(f"C={strength}: Validation Accuracy = {score:.4f}")
 
+    if score > best_score:
+        best_score = score
+        best_C = strength
 
+print(f"\nBest Regularization Strength found: C={best_C} "
+      f"(Validation Accuracy = {best_score:.4f})")
+
+# 8. FINAL MODEL TRAINING (Using Best C on FULL TRAINING DATA)
+final_pipeline = Pipeline(
+    steps=[
+        ("preprocessor", preprocessor),
+        ("logreg", LogisticRegression(C=best_C, max_iter=1000)),
+    ]
+)
+
+print("\nTraining Final Model on full training data...")
+final_pipeline.fit(X_train_full, y_train_full)
+
+# 9. BUSINESS LOGIC: CUSTOM THRESHOLD (0.35)
+# Lowering the threshold from 0.5 to 0.35 increases recall for "yes"
+# (we flag more customers as likely to take a contract), at the cost of
+# more false positives and therefore more wasted calls.
+custom_threshold = 0.35
+y_scores = final_pipeline.predict_proba(X_test)[:, 1]
+
+# Convert probabilities to 'yes'/'no' based on threshold
+y_pred_binary = (y_scores >= custom_threshold).astype(int)
+y_pred_labels = np.where(y_pred_binary == 1, "yes", "no")
+
+print(f"\n--- Final Results with Threshold = {custom_threshold} ---")
+print("Confusion Matrix (labels=['no', 'yes']):")
+print(confusion_matrix(y_test, y_pred_labels, labels=["no", "yes"]))
+
+print("\nClassification Report:")
+print(classification_report(y_test, y_pred_labels, labels=["no", "yes"]))
