@@ -1,19 +1,39 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-
-# 1. IMPORTS
 from sklearn.neural_network import MLPClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
-from sklearn.metrics import confusion_matrix, classification_report, f1_score
+from sklearn.metrics import (
+    confusion_matrix,
+    classification_report,
+    f1_score,
+    RocCurveDisplay,         
+    ConfusionMatrixDisplay    
+)
 
-# ==========================================
-# 2. LOAD & PREPARE DATA
-# ==========================================
+
+#  LOAD & PREPARE DATA
+
 df = pd.read_csv(r"C:\Users\shahr\OneDrive\Desktop\wallacecommunications.csv")
+
+# Dropped Table
+columns = [
+    ("ID", "Unique identifier — no predictive value"),
+    ("town", "Too granular — weak or no predictive signal"),
+    ("country", "No variation — adds no useful information"),
+    ("last_contact_this_campaign_day", "Redundant / limited contribution")
+]
+
+print("+-----------------------------------------+-----------------------------------------------+")
+print("|{:^41}|{:^47}|".format("Column Name", "Reason"))
+print("+-----------------------------------------+-----------------------------------------------+")
+for i, (col, reason) in enumerate(columns, start=1):
+    left = f"{i}. {col}"
+    print("| {:<40}| {:<46}|".format(left, reason))
+print("+-----------------------------------------+-----------------------------------------------+")
 
 # Drop irrelevant columns
 df.drop(
@@ -22,3 +42,73 @@ df.drop(
     inplace=True,
     errors="ignore"
 )
+
+# Feature Engineering: handle '-1' meaning "never contacted"
+df["never_contacted"] = np.where(
+    df["days_since_last_contact_previous_campaign"] == -1, 1, 0
+)
+df.loc[
+    df["days_since_last_contact_previous_campaign"] == -1,
+    "days_since_last_contact_previous_campaign"
+] = 0
+
+# Define X and y
+X = df.drop("new_contract_this_campaign", axis=1)
+
+# CRITICAL: Map target to 0/1 for MLP
+# no -> 0, yes -> 1
+y = df["new_contract_this_campaign"].map({"no": 0, "yes": 1})
+
+# 3-Way Split: Train / Validation / Test = 64% / 16% / 20%
+X_train_full, X_test, y_train_full, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42
+)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train_full,
+    y_train_full,
+    test_size=0.2,          # 20% of the 80% train => 16% of total
+    stratify=y_train_full,
+    random_state=42
+)
+
+
+# 3. PREPROCESSING PIPELINE
+
+num_features = [
+    "age",
+    "current_balance",
+    "this_campaign",
+    "days_since_last_contact_previous_campaign",
+    "contacted_during_previous_campaign",
+    "never_contacted",
+]
+
+cat_features = [
+    "job",
+    "married",
+    "education",
+    "arrears",
+    "housing",
+    "has_tv_package",
+    "last_contact",
+    "last_contact_this_campaign_month",
+    "outcome_previous_campaign",
+    "conn_tr",
+]
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", StandardScaler(), num_features),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), cat_features),
+    ]
+)
+
+# 4. ADVANCED HYPERPARAMETER + THRESHOLD TUNING
+
+print("\n=== MODEL 3: NEURAL NETWORK (Deep Tuning) ===")
+best_f1 = 0.0
+best_params = {}
+best_thresh = None
+
+print("--- Tuning Structure, Alpha, Learning Rate AND Threshold ---")
