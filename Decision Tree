@@ -22,3 +22,45 @@ df.loc[df["days_since_last_contact_previous_campaign"] == -1, "days_since_last_c
 # Define X and y
 X = df.drop("new_contract_this_campaign", axis=1)
 y = df["new_contract_this_campaign"]
+
+# 2. TRAIN / VALIDATION / TEST SPLIT (64/16/20)
+X_train_full, X_test, y_train_full, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42
+)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train_full,
+    y_train_full,
+    test_size=0.2,        # 20% of the 80% train → 16% total
+    stratify=y_train_full,
+    random_state=42
+)
+
+# 3. PREPROCESSOR
+num_features = [
+    "age",
+    "current_balance",
+    "this_campaign",
+    "days_since_last_contact_previous_campaign",
+    "contacted_during_previous_campaign",
+    "never_contacted",
+]
+
+cat_features = [
+    "job",
+    "married",
+    "education",
+    "arrears",
+    "housing",
+    "has_tv_package",
+    "last_contact",
+    "last_contact_this_campaign_month",
+    "outcome_previous_campaign",
+    "conn_tr",
+]
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", StandardScaler(), num_features),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), cat_features),
+    ]
