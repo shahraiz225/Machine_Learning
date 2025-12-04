@@ -119,3 +119,29 @@ print(confusion_matrix(y_test, y_pred_labels, labels=["no", "yes"]))
 
 print("\nClassification Report:")
 print(classification_report(y_test, y_pred_labels, labels=["no", "yes"]))
+
+
+# 8. CONFUSION MATRIX PLOT
+
+cm = confusion_matrix(y_test, y_pred_labels, labels=["no", "yes"])
+
+plt.imshow(cm, cmap="Blues")
+plt.title("Confusion Matrix")
+plt.colorbar()
+plt.xticks([0, 1], ["Pred No", "Pred Yes"])
+plt.yticks([0, 1], ["Actual No", "Actual Yes"])
+plt.show()
+
+
+
+# 9.  ROC CURVE PLOT 
+
+
+# Convert labels to 0/1 for ROC calculation
+y_test_numeric = np.where(y_test == "yes", 1, 0)
+
+RocCurveDisplay.from_predictions(y_test_numeric, y_probs)
+plt.title("ROC Curve")
+plt.show()
+
+
