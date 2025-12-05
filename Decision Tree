@@ -11,8 +11,8 @@ from sklearn.metrics import (
     confusion_matrix,
     classification_report,
     f1_score,
-    RocCurveDisplay,            # NEW
-    ConfusionMatrixDisplay      # NEW
+    RocCurveDisplay,            
+    ConfusionMatrixDisplay      
 )
 
 # 1. LOAD & PREPARE DATA
@@ -164,13 +164,13 @@ cm = confusion_matrix(y_test, y_dt_labels, labels=["no", "yes"])
 print(cm)
 print(classification_report(y_test, y_dt_labels, labels=["no", "yes"]))
 
-# ----- NEW: Confusion Matrix Plot -----
+#  Confusion Matrix Plot 
 disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["no", "yes"])
 disp.plot()
 plt.title("Decision Tree – Confusion Matrix (threshold = 0.60)")
 plt.show()
 
-# ----- NEW: ROC Curve Plot (uses probs + true labels) -----
+#  ROC Curve Plot
 RocCurveDisplay.from_predictions(
     y_test,
     y_dt_probs,
