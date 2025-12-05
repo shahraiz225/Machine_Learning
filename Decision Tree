@@ -15,24 +15,9 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay      
 )
 
-# 1. LOAD & PREPARE DATA
+
 df = pd.read_csv(r"C:\Users\shahr\OneDrive\Desktop\wallacecommunications.csv")
 
-# Dropped Table
-columns = [
-    ("ID", "Unique identifier — no predictive value"),
-    ("town", "Too granular — weak or no predictive signal"),
-    ("country", "No variation — adds no useful information"),
-    ("last_contact_this_campaign_day", "Redundant / limited contribution")
-]
-
-print("+-----------------------------------------+-----------------------------------------------+")
-print("|{:^41}|{:^47}|".format("Column Name", "Reason"))
-print("+-----------------------------------------+-----------------------------------------------+")
-for i, (col, reason) in enumerate(columns, start=1):
-    left = f"{i}. {col}"
-    print("| {:<40}| {:<46}|".format(left, reason))
-print("+-----------------------------------------+-----------------------------------------------+")
 
 
 df.drop(
@@ -51,24 +36,10 @@ df.loc[
     "days_since_last_contact_previous_campaign"
 ] = 0
 
-# Define predictors and target
+
 X = df.drop("new_contract_this_campaign", axis=1)
 y = df["new_contract_this_campaign"]
 
-# 2. TRAIN / VALIDATION / TEST SPLI
-X_train_full, X_test, y_train_full, y_test = train_test_split(
-    X, y, test_size=0.2, stratify=y, random_state=42
-)
-
-X_train, X_val, y_train, y_val = train_test_split(
-    X_train_full,
-    y_train_full,
-    test_size=0.2,        # 20% of the 80% train → 16% total
-    stratify=y_train_full,
-    random_state=42
-)
-
-# 3. PREPROCESSOR
 num_features = [
     "age",
     "current_balance",
@@ -91,6 +62,20 @@ cat_features = [
     "conn_tr",
 ]
 
+
+X_train_full, X_test, y_train_full, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42
+)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train_full,
+    y_train_full,
+    test_size=0.2,        
+    stratify=y_train_full,
+    random_state=42
+)
+
+
 preprocessor = ColumnTransformer(
     transformers=[
         ("num", StandardScaler(), num_features),
@@ -99,16 +84,16 @@ preprocessor = ColumnTransformer(
 )
 
 
-#  DECISION TREE (TUNED)
 
-print("\n=== MODEL 2: DECISION TREE ===")
 
-# 4. HYPERPARAMETER TUNING (F1 for 'yes' class)
+print("\n MODEL 2: DECISION TREE ")
+
+
 best_f1 = 0.0
 best_depth = None
 best_min_leaf = None
 
-print("--- Tuning (Target: F1-Score for 'Yes' class) ---")
+print(" Tuning (Target: F1-Score for 'Yes' class) ")
 
 depth_grid = [3, 5, 7, 10, 15]
 leaf_grid = [10, 50, 100]
@@ -127,7 +112,7 @@ for depth in depth_grid:
 
         pipe.fit(X_train, y_train)
 
-        # Predict on validation set and compute F1 for "yes"
+        
         val_preds = pipe.predict(X_val)
         f1 = f1_score(y_val, val_preds, pos_label="yes")
 
@@ -139,7 +124,7 @@ for depth in depth_grid:
 print(f"Best Configuration: Max Depth={best_depth}, Min Leaf={best_min_leaf}")
 print(f"Best Validation F1-Score: {best_f1:.4f}")
 
-# 5. FINAL TRAINING ON FULL TRAINING DATA
+
 dt_model = Pipeline([
     ("prep", preprocessor),
     ("clf", DecisionTreeClassifier(
@@ -150,11 +135,11 @@ dt_model = Pipeline([
     )),
 ])
 
-print("Retraining Final Decision Tree on full training data...")
+print("Retraining Final Decision Tree on training data-set")
 dt_model.fit(X_train_full, y_train_full)
 
-# 6. EVALUATION ON TEST SET (Threshold = 0.60)
-print("\n--- Decision Tree Results (Threshold 0.60) ---")
+
+print("\n Decision Tree Results (Threshold 0.60) ")
 y_dt_probs = dt_model.predict_proba(X_test)[:, 1]
 threshold = 0.60
 y_dt_pred = (y_dt_probs >= threshold).astype(int)
@@ -164,13 +149,13 @@ cm = confusion_matrix(y_test, y_dt_labels, labels=["no", "yes"])
 print(cm)
 print(classification_report(y_test, y_dt_labels, labels=["no", "yes"]))
 
-#  Confusion Matrix Plot 
+
 disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["no", "yes"])
 disp.plot()
 plt.title("Decision Tree – Confusion Matrix (threshold = 0.60)")
 plt.show()
 
-#  ROC Curve Plot
+ 
 RocCurveDisplay.from_predictions(
     y_test,
     y_dt_probs,
@@ -179,10 +164,10 @@ RocCurveDisplay.from_predictions(
 plt.title("Decision Tree – ROC Curve")
 plt.show()
 
-# 7. FEATURE IMPORTANCE ANALYSIS
-print("\n--- Feature Importance Analysis ---")
 
-# Get transformed feature names
+print("\n Feature Importance Analysis ")
+
+
 ohe = dt_model.named_steps["prep"].transformers_[1][1]
 ohe_feature_names = ohe.get_feature_names_out(cat_features)
 
