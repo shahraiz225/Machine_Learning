@@ -112,3 +112,117 @@ best_params = {}
 best_thresh = None
 
 print("--- Tuning Structure, Alpha, Learning Rate AND Threshold ---")
+
+# Network architectures to try
+structures = [
+    (50,),
+    (100,),
+    (50, 25),
+]
+
+# Regularisation strengths
+alphas = [0.0001, 0.001, 0.01]
+
+# Initial learning rates
+rates = [0.001, 0.01]
+
+# Thresholds to test on validation set
+thresholds = [0.30, 0.35, 0.39, 0.42, 0.45, 0.50]
+
+for struct in structures:
+    for alpha in alphas:
+        for rate in rates:
+
+            pipe = Pipeline([
+                ("prep", preprocessor),
+                ("clf", MLPClassifier(
+                    hidden_layer_sizes=struct,
+                    alpha=alpha,
+                    learning_rate_init=rate,
+                    max_iter=500,
+                    early_stopping=True,
+                    random_state=42
+                ))
+            ])
+
+            pipe.fit(X_train, y_train)
+
+            # Probabilities on validation set
+            val_probs = pipe.predict_proba(X_val)[:, 1]
+
+            for thr in thresholds:
+                val_pred = (val_probs >= thr).astype(int)
+                score = f1_score(y_val, val_pred)  # F1 for positive class (1 = yes)
+
+                if score > best_f1:
+                    best_f1 = score
+                    best_params = {
+                        "structure": struct,
+                        "alpha": alpha,
+                        "rate": rate,
+                    }
+                    best_thresh = thr
+
+print(f"Best F1 Score (validation, class=1): {best_f1:.4f}")
+print(f"Best Parameters: {best_params}")
+print(f"Best Threshold: {best_thresh}")
+
+
+# 5. FINAL TRAINING & EVALUATION
+
+# Final MLP with best hyperparameters
+mlp_final = MLPClassifier(
+    hidden_layer_sizes=best_params["structure"],
+    alpha=best_params["alpha"],
+    learning_rate_init=best_params["rate"],
+    max_iter=1000,
+    early_stopping=True,
+    random_state=42,
+)
+
+final_pipe = Pipeline([
+    ("prep", preprocessor),
+    ("clf", mlp_final),
+])
+
+print("\nRetraining Final Neural Network on full training data...")
+final_pipe.fit(X_train_full, y_train_full)
+
+# Evaluation on TEST set using tuned threshold
+y_mlp_probs = final_pipe.predict_proba(X_test)[:, 1]
+y_pred = (y_mlp_probs >= best_thresh).astype(int)
+
+print(f"\n--- Neural Network Results (Threshold {best_thresh}) ---")
+print("Confusion Matrix (labels = [0='no', 1='yes']):")
+cm = confusion_matrix(y_test, y_pred)
+print(cm)
+
+print("\nClassification Report (0='no', 1='yes'):")
+print(classification_report(y_test, y_pred, target_names=["no", "yes"]))
+
+CONFUSION MATRIX PLOT
+disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["no", "yes"])
+disp.plot()
+plt.title(f"Neural Network – Confusion Matrix (threshold = {best_thresh})")
+plt.show()
+
+ROC CURVE PLOT 
+# y_test is 0/1, so default pos_label=1 is fine
+RocCurveDisplay.from_predictions(y_test, y_mlp_probs)
+plt.title("Neural Network – ROC Curve")
+plt.show()
+
+
+# 6. VISUALISATION: LEARNING CURVE
+
+print("\n--- Generating Learning Curve ---")
+clf_step = final_pipe.named_steps["clf"]
+
+plt.figure(figsize=(10, 6))
+plt.plot(clf_step.loss_curve_, color="purple", linewidth=2)
+plt.title("Neural Network Learning Curve (Training Loss)")
+plt.xlabel("Iterations (Epochs)")
+plt.ylabel("Loss")
+plt.grid(True)
+plt.tight_layout()
+plt.show()
