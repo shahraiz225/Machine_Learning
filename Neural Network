@@ -17,7 +17,7 @@ from sklearn.metrics import (
 
 
 
-df = pd.read_csv(r"C:\Users\shahr\OneDrive\Desktop\wallacecommunications.csv")
+df = pd.read_csv("wallacecommunications.csv")
 
 
 
