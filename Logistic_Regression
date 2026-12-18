@@ -13,7 +13,7 @@ from sklearn.metrics import RocCurveDisplay, ConfusionMatrixDisplay
 
 
 
-df = pd.read_csv(r"C:\Users\shahr\OneDrive\Desktop\wallacecommunications.csv")
+df = pd.read_csv("wallacecommunications.csv")
 
 
 
