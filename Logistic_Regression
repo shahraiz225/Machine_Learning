@@ -29,7 +29,7 @@ df.loc[df["days_since_last_contact_previous_campaign"] == -1,
 X = df.drop("new_contract_this_campaign", axis=1)
 y = df["new_contract_this_campaign"]
 
-num_feautures = [
+num_features = [
     "age",
     "current_balance",
     "this_campaign",
